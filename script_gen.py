@@ -1,9 +1,9 @@
 """Asks Groq (free tier) to write the script: 4 scenes, one fact each."""
-import json, os, random, urllib.error, urllib.request
+import json, os, random, time, urllib.error, urllib.request
 import render
 import scenes as scene_engine
 BASE = "https://api.groq.com/openai/v1"
-PREFERRED = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
+PREFERRED = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 TYPES = {"planets", "sizes", "zoom", "rocket"}
 ANGLES = [
     "extreme scale (huge or tiny)", "time: how long things take or last",
@@ -45,7 +45,7 @@ Also give each scene a fallback "scene": planets|sizes|zoom|rocket (repeats allo
 EDITING RULES: never leave a scene static more than 3 seconds. Every scene needs at least 2 visual beats:
 motion from t=0 (orbit, shake, grow_to or move_to), then a NEW element or change at "at": 3 (an explosion,
 a new disc appearing, a move_to). Scene 1 must move immediately. Use "label" for the key number (max 3 words).
-OUTPUT: JSON only, in this order:
+OUTPUT: valid JSON only (no comments, no trailing commas), in this order:
 {"hook_candidates": [5 different hooks, max 9 words each],
  "topic": "...",
  "hashtags": ["#space", ...max 5],
@@ -88,7 +88,7 @@ def ask_groq(recent):
         {"role": "system", "content": PROMPT.replace("{recent}", "; ".join(recent[-30:]) or "none").replace("{angle}", random.choice(ANGLES))},
         {"role": "user", "content": "Write one new script now. Output JSON only."},
     ]
-    body = {"model": pick_model(), "temperature": 0.7, "messages": messages,
+    body = {"model": pick_model(), "temperature": 0.6, "messages": messages,
             "response_format": {"type": "json_object"}}
     try:
         res = _call("/chat/completions", body)
@@ -103,27 +103,29 @@ def ask_groq(recent):
 
 def validate(data):
     scenes = data["scenes"]
-    assert len(scenes) == 4 and all(s["scene"] in TYPES for s in scenes), "bad scene set"
+    assert len(scenes) == 4, "need 4 scenes"
     for s in scenes:
+        if s.get("scene") not in TYPES:
+            s["scene"] = "zoom"  # fallback only, spec is what gets drawn
         sp = s.get("spec")
         if not (isinstance(sp, dict) and scene_engine.check_scene(sp)[0]):
-            s.pop("spec", None)  # falls back to the fixed animation
-        assert 10 <= len(s["caption"]) <= 95, "bad caption length"
+            s.pop("spec", None)
+        assert 10 <= len(s["caption"]) <= 80, "bad caption length"
         render.fit_caption(s["caption"])
         s["label"] = str(s.get("label", ""))[:24]
     tags = [t if t.startswith("#") else "#" + t for t in data.get("hashtags", [])][:5]
     return scenes, tags
 
-
 def generate(recent):
     """Returns (plan, hashtags, used_ai)."""
     if os.environ.get("GROQ_API_KEY"):
-        for _ in range(3):
+        for i in range(4):
             try:
                 plan, tags = validate(ask_groq(recent))
                 return plan, tags, True
             except Exception as e:
                 print("script attempt failed:", str(e)[:150])
+                time.sleep(30)
         raise SystemExit("Groq script failed 3 times - nothing posted.")
     print("No GROQ_API_KEY: using built-in test script (render only).")
     return render.DEFAULT_PLAN, ["#space", "#astronomy", "#facts"], False
