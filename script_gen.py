@@ -89,7 +89,8 @@ def ask_groq(recent):
         {"role": "user", "content": "Write one new script now. Output JSON only."},
     ]
     body = {"model": pick_model(), "temperature": 0.6, "messages": messages,
-            "response_format": {"type": "json_object"}}
+            "response_format": {"type": "json_object"},
+            "reasoning_effort": "low", "max_completion_tokens": 6000}
     try:
         res = _call("/chat/completions", body)
     except RuntimeError as e:
@@ -97,7 +98,9 @@ def ask_groq(recent):
             raise
         del body["response_format"]  # some models reject JSON mode
         res = _call("/chat/completions", body)
-    text = res["choices"][0]["message"]["content"]
+    text = res["choices"][0]["message"].get("content") or ""
+    if "{" not in text:
+        raise RuntimeError("empty reply, finish=" + str(res["choices"][0].get("finish_reason")))
     return json.loads(text[text.index("{"): text.rindex("}") + 1])
 
 
