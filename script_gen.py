@@ -34,9 +34,15 @@ WRITING RULES:
 - Today's angle: {angle}. Choose a topic that fits it.
 
 SCENES: every scene has a "spec" that draws it on a 135x240 canvas (keep y between 40 and 178).
-Make each scene look different and match its caption (planets = discs, explosion = supernova, etc.).
+Make each scene look different and match its caption.
+DRAWING RULES: draw every real object with a "body" element (pre-drawn, always looks right):
+{"type":"body","name":N,"x":..,"y":..,"r":..,optional "grow_to","grow_time","orbit","move_to","at","until","shake"}
+N = sun|mercury|venus|earth|moon|mars|jupiter|saturn|uranus|neptune|asteroid|blackhole|rocket
+r = radius: planets 3-60, keep true relative sizes (Jupiter about 11x Earth). Rocket r = half its height, 10-30.
+Use "disc"/"rect"/"explosion" only for extras (stars, flames, supernova).
 spec = {"background": "space|sky|dark|ocean", "label": "MAX 3 WORDS CAPS", "elements": [1 to 12 items]}
 Element types (times in seconds, 0 to 6):
+- body: see above
 - disc: {"type":"disc","x":0-135,"y":40-178,"r":1-60,"color":C, optional "grow_to":r,"grow_time":s,"orbit":{"cx":..,"cy":..,"radius":..,"period":..,"phase":..},"move_to":[x,y],"move_time":s,"at":s,"until":s,"shake":0-3}
 - rect: {"type":"rect","x":..,"y":..,"w":..,"h":..,"color":C, optional move_to/at/until/shake}
 - explosion: {"type":"explosion","x":..,"y":..,"r":..,"at":s}
@@ -44,12 +50,12 @@ C = white|yellow|orange|red|blue|green|brown|gray|black|sand|cyan|purple|pink
 Also give each scene a fallback "scene": planets|sizes|zoom|rocket (repeats allowed).
 EDITING RULES: never leave a scene static more than 3 seconds. Every scene needs at least 2 visual beats:
 motion from t=0 (orbit, shake, grow_to or move_to), then a NEW element or change at "at": 3 (an explosion,
-a new disc appearing, a move_to). Scene 1 must move immediately. Use "label" for the key number (max 3 words).
+a new body appearing, a move_to). Scene 1 must move immediately. Use "label" for the key number (max 3 words).
 OUTPUT: valid JSON only (no comments, no trailing commas), in this order:
 {"hook_candidates": [5 different hooks, max 9 words each],
  "topic": "...",
  "hashtags": ["#space", ...max 5],
-"scenes": [4 objects: {"scene": "planets|sizes|zoom|rocket", "caption": "...", "label": "MAX 3 WORDS CAPS", "spec": {...}}]}
+ "scenes": [4 objects: {"scene": "planets|sizes|zoom|rocket", "caption": "...", "label": "MAX 3 WORDS CAPS", "spec": {...}}]}
 Scene 1's caption must be the best of your 5 hook candidates.
 Do not repeat these recent facts: {recent}"""
 
@@ -97,6 +103,7 @@ def ask_groq(recent):
         if "HTTP 400" not in str(e):
             raise
         del body["response_format"]  # some models reject JSON mode
+        body.pop("reasoning_effort", None)
         res = _call("/chat/completions", body)
     text = res["choices"][0]["message"].get("content") or ""
     if "{" not in text:
@@ -119,6 +126,7 @@ def validate(data):
     tags = [t if t.startswith("#") else "#" + t for t in data.get("hashtags", [])][:5]
     return scenes, tags
 
+
 def generate(recent):
     """Returns (plan, hashtags, used_ai)."""
     if os.environ.get("GROQ_API_KEY"):
@@ -129,6 +137,6 @@ def generate(recent):
             except Exception as e:
                 print("script attempt failed:", str(e)[:150])
                 time.sleep(30)
-        raise SystemExit("Groq script failed 3 times - nothing posted.")
+        raise SystemExit("Groq script failed 4 times - nothing posted.")
     print("No GROQ_API_KEY: using built-in test script (render only).")
     return render.DEFAULT_PLAN, ["#space", "#astronomy", "#facts"], False
