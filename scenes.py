@@ -1,11 +1,11 @@
-# scenes.py - scene engine v1: draws one scene from a JSON description.
+# scenes.py - scene engine v2: draws one scene from a JSON description.
 # Canvas 135x240. Keep drawings inside y=40..178 (title above, caption below).
 import math, random
 
 W, H = 135, 240
 MAX_ELEMENTS = 12
 BACKGROUNDS = ("space", "sky", "dark", "ocean")
-TYPES = ("disc", "rect", "explosion")
+TYPES = ("disc", "rect", "explosion", "body")
 COLORS = {
     "white": (240, 240, 255), "yellow": (255, 214, 10), "orange": (255, 140, 20),
     "red": (220, 60, 50), "blue": (70, 130, 255), "green": (60, 170, 90),
@@ -13,6 +13,12 @@ COLORS = {
     "sand": (225, 195, 140), "cyan": (80, 210, 230), "purple": (150, 90, 210),
     "pink": (240, 130, 180),
 }
+BODIES = {"sun": (255, 214, 10), "mercury": (150, 150, 160), "venus": (230, 180, 110),
+          "earth": (70, 130, 255), "moon": (200, 200, 210), "mars": (210, 85, 50),
+          "jupiter": (210, 160, 110), "saturn": (230, 200, 140), "uranus": (130, 220, 230),
+          "neptune": (60, 90, 230), "asteroid": (120, 110, 100), "blackhole": (0, 0, 0),
+          "rocket": (235, 235, 245)}
+CRATERS = [(-0.3, -0.2, 0.18), (0.25, 0.2, 0.22), (0.0, -0.55, 0.12)]
 
 
 def ease(x):
@@ -43,14 +49,16 @@ def check_scene(spec):
         for e in els:
             if e.get("type") not in TYPES:
                 return False, "unknown element type"
-            if e["type"] != "explosion" and e.get("color", "white") not in COLORS:
+            if e["type"] not in ("explosion", "body") and e.get("color", "white") not in COLORS:
                 return False, "unknown color"
+            if e["type"] == "body" and e.get("name") not in BODIES:
+                return False, "unknown body"
             _num(e.get("x"), -20, 155)
             _num(e.get("y"), 20, 200)
             for k in ("at", "until"):
                 if k in e:
                     _num(e[k], 0, 12)
-            if e["type"] in ("disc", "explosion"):
+            if e["type"] in ("disc", "explosion", "body"):
                 _num(e.get("r"), 1, 120)
             if e["type"] == "rect":
                 _num(e.get("w"), 1, 200)
@@ -128,6 +136,58 @@ def draw_explosion(d, e, t):
         d.rectangle([px, py, px + 1, py + 1], fill=COLORS["orange" if i % 2 else "red"])
 
 
+def _shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def draw_body(d, name, x, y, r):
+    base = BODIES[name]
+    if name == "rocket":
+        w = max(2, r // 3)
+        d.polygon([(x - w, y + r // 2), (x - 2 * w, y + r), (x - w, y + r)], fill=COLORS["red"])
+        d.polygon([(x + w, y + r // 2), (x + 2 * w, y + r), (x + w, y + r)], fill=COLORS["red"])
+        d.polygon([(x - w + 1, y + r), (x + w - 1, y + r), (x, y + 2 * r)], fill=COLORS["orange"])
+        d.rectangle([x - w, y - r // 2, x + w, y + r], fill=base)
+        d.polygon([(x - w, y - r // 2), (x + w, y - r // 2), (x, y - r)], fill=COLORS["red"])
+        d.ellipse([x - w // 2, y - r // 4, x + w // 2, y + r // 8], fill=COLORS["cyan"])
+        return
+    if name == "sun":
+        d.ellipse([x - r - 4, y - r - 4, x + r + 4, y + r + 4], fill=(120, 60, 10))
+        d.ellipse([x - r - 2, y - r - 2, x + r + 2, y + r + 2], fill=COLORS["orange"])
+        d.ellipse([x - r, y - r, x + r, y + r], fill=base)
+        return
+    if name == "blackhole":
+        d.ellipse([x - r - 4, y - r - 4, x + r + 4, y + r + 4], outline=COLORS["orange"], width=2)
+        d.ellipse([x - r - 1, y - r - 1, x + r + 1, y + r + 1], outline=COLORS["yellow"], width=1)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(0, 0, 0))
+        return
+    rc, rw = (200, 170, 110), max(1, r // 5)
+    if name == "saturn":
+        d.ellipse([x - 2 * r, y - r // 2, x + 2 * r, y + r // 2], outline=rc, width=rw)
+    d.ellipse([x - r, y - r, x + r, y + r], fill=_shade(base, 0.6) if r >= 5 else base)
+    if r >= 5:
+        o = max(1, r // 8)
+        lr = r - 2 * o
+        d.ellipse([x - o - lr, y - o - lr, x - o + lr, y - o + lr], fill=base)
+    if name in ("jupiter", "saturn"):
+        for k in (-0.55, -0.15, 0.25, 0.6):
+            yy = y + int(r * k)
+            half = int(max(0, r * r - (yy - y) ** 2) ** 0.5)
+            d.line([(x - half, yy), (x + half, yy)], fill=_shade(base, 0.72), width=max(1, r // 6))
+    elif name == "earth":
+        for dx, dy, cr in ((-0.3, -0.2, 0.28), (0.3, 0.25, 0.22)):
+            cx, cy, rr = x + int(dx * r), y + int(dy * r), max(1, int(cr * r))
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=COLORS["green"])
+    elif name == "mars":
+        d.ellipse([x - r // 3, y - r, x + r // 3, y - r + max(1, r // 4)], fill=COLORS["white"])
+    elif name in ("moon", "mercury", "asteroid"):
+        for dx, dy, cr in CRATERS:
+            cx, cy, rr = x + int(dx * r), y + int(dy * r), max(1, int(cr * r))
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=_shade(base, 0.6))
+    if name == "saturn":
+        d.arc([x - 2 * r, y - r // 2, x + 2 * r, y + r // 2], 0, 180, fill=rc, width=rw)
+
+
 def draw_element(d, e, t):
     if t < e.get("at", 0) or t > e.get("until", 99):
         return
@@ -135,12 +195,15 @@ def draw_element(d, e, t):
         return draw_explosion(d, e, t)
     x, y = place(e, t)
     c = COLORS[e.get("color", "white")]
-    if e["type"] == "disc":
+    if e["type"] in ("disc", "body"):
         r = e["r"]
         if "grow_to" in e:
             r += (e["grow_to"] - r) * ease((t - e.get("at", 0)) / e.get("grow_time", 2.0))
         r = int(round(r))
-        d.ellipse([x - r, y - r, x + r, y + r], fill=c)
+        if e["type"] == "body":
+            draw_body(d, e["name"], x, y, max(1, r))
+        else:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=c)
     else:
         d.rectangle([x, y, x + e["w"], y + e["h"]], fill=c)
 
