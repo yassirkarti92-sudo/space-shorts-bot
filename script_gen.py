@@ -1,7 +1,7 @@
 """Asks Groq (free tier) to write the script: 4 scenes, one fact each."""
 import json, os, random, urllib.error, urllib.request
 import render
-
+import scenes as scene_engine
 BASE = "https://api.groq.com/openai/v1"
 PREFERRED = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
 TYPES = {"planets", "sizes", "zoom", "rocket"}
@@ -32,17 +32,21 @@ WRITING RULES:
 - Strictly true. One fact per caption, verified by NASA or ESA. Say "about" for rounded numbers. Never guess or invent.
 - Today's angle: {angle}. Choose a topic that fits it.
 
-SCENES (use each type exactly once; choose the order so what is on screen matches the caption):
-- planets = the Sun with Mercury, Venus, Earth and Mars orbiting (solar system, orbits, years, distances)
-- sizes = Jupiter growing next to a tiny Earth (sizes and scale)
-- zoom = warp-speed zoom toward the Sun (the Sun, stars, light, distances)
-- rocket = a rocket launching with Earth below (spaceflight, speed, escaping gravity)
+SCENES: every scene has a "spec" that draws it on a 135x240 canvas (keep y between 40 and 178).
+Make each scene look different and match its caption (planets = discs, explosion = supernova, etc.).
+spec = {"background": "space|sky|dark|ocean", "label": "MAX 3 WORDS CAPS", "elements": [1 to 12 items]}
+Element types (times in seconds, 0 to 6):
+- disc: {"type":"disc","x":0-135,"y":40-178,"r":1-60,"color":C, optional "grow_to":r,"grow_time":s,"orbit":{"cx":..,"cy":..,"radius":..,"period":..,"phase":..},"move_to":[x,y],"move_time":s,"at":s,"until":s,"shake":0-3}
+- rect: {"type":"rect","x":..,"y":..,"w":..,"h":..,"color":C, optional move_to/at/until/shake}
+- explosion: {"type":"explosion","x":..,"y":..,"r":..,"at":s}
+C = white|yellow|orange|red|blue|green|brown|gray|black|sand|cyan|purple|pink
+Also give each scene a fallback "scene": planets|sizes|zoom|rocket (repeats allowed).
 
 OUTPUT: JSON only, in this order:
 {"hook_candidates": [5 different hooks, max 9 words each],
  "topic": "...",
  "hashtags": ["#space", ...max 5],
- "scenes": [4 objects: {"scene": "planets|sizes|zoom|rocket", "caption": "...", "label": "MAX 3 WORDS CAPS"}]}
+"scenes": [4 objects: {"scene": "planets|sizes|zoom|rocket", "caption": "...", "label": "MAX 3 WORDS CAPS", "spec": {...}}]}
 Scene 1's caption must be the best of your 5 hook candidates.
 Do not repeat these recent facts: {recent}"""
 
@@ -96,10 +100,13 @@ def ask_groq(recent):
 
 def validate(data):
     scenes = data["scenes"]
-    assert len(scenes) == 4 and {s["scene"] for s in scenes} == TYPES, "bad scene set"
+    assert len(scenes) == 4 and all(s["scene"] in TYPES for s in scenes), "bad scene set"
     for s in scenes:
+        sp = s.get("spec")
+        if not (isinstance(sp, dict) and scene_engine.check_scene(sp)[0]):
+            s.pop("spec", None)  # falls back to the fixed animation
         assert 10 <= len(s["caption"]) <= 95, "bad caption length"
-        render.fit_caption(s["caption"])  # raises if it cannot fit on screen
+        render.fit_caption(s["caption"])
         s["label"] = str(s.get("label", ""))[:24]
     tags = [t if t.startswith("#") else "#" + t for t in data.get("hashtags", [])][:5]
     return scenes, tags
