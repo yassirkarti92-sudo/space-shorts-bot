@@ -24,11 +24,12 @@ jobs:
       - run: python main.py
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          BUFFER_KEY: ${{ secrets.BUFFER_KEY }}
-          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          DRY_RUN: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: space-video
+          path: out/space.mp4
       - run: |
           git config user.name "space-bot"
           git config user.email "bot@users.noreply.github.com"
