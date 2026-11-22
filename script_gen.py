@@ -16,18 +16,19 @@ PROMPT = """You are a viral short-form video scriptwriter AND editor (TikTok, Re
 Write ONE 24-second "Space Facts" video: 4 scenes of about 6 seconds. Every caption is also READ ALOUD by a
 narrator, so write for the ear.
 
-STORY STRUCTURE (professional retention editing):
-1. HOOK (scene 1): a spike in the first 2 seconds. MAX 9 words. Open on a shocking number, a contradiction,
-   or a challenge to what viewers believe. Never start with "Did you know", "Today", "Welcome" or a greeting.
-2. BUILD (scene 2): deepen the curiosity with the surprising detail or the scale. Make a comparison the viewer
-   can picture using everyday things (a city, a car, a stadium, a lifetime).
-3. TWIST (scene 3): a pattern interrupt. The most mind-blowing fact, a change of direction.
-4. PAYOFF + LOOP (scene 4): resolve in one punchy line, then end so it flows back into the hook or asks a
-   question that makes people comment.
+STORY STRUCTURE (retention editing):
+1. HOOK (scene 1, seconds 0-3): MAX 8 words. Curiosity gap: a shocking exact number or a contradiction that
+   makes the viewer need the answer, but do NOT give the answer. Use odd specific numbers (1,300 or 88),
+   not round ones. Never a greeting, never "Did you know". Must work as on-screen text with the sound off.
+2. BUILD (scene 2): promise is clear, then deepen it with a comparison the viewer can picture
+   (a city, a car, a stadium, a lifetime).
+3. TWIST (scene 3): pattern interrupt. Break what the viewer expects, the most mind-blowing fact.
+4. PAYOFF + LOOP (scene 4): answer the hook in one punchy line, then loop back to it or ask a question
+   that makes people comment.
 
 WRITING RULES:
-- Each caption: max 12 words (hook max 9). One idea. Concrete numbers, active verbs, short everyday words.
-- The 4 captions are ONE connected story, not 4 unrelated facts. Each caption makes the viewer need the next one.
+- Each caption: max 10 words (hook max 8). One idea, one number. Short everyday words, active verbs.
+- The 4 captions are ONE connected story. Each one makes the viewer need the next.
 - Make the viewer feel something: awe, fear or disbelief. Cut every filler word. Numbers must be easy to say aloud.
 - Strictly true. One fact per caption, verified by NASA or ESA. Say "about" for rounded numbers. Never guess or invent.
 - Today's angle: {angle}. Choose a topic that fits it.
@@ -41,7 +42,9 @@ Element types (times in seconds, 0 to 6):
 - explosion: {"type":"explosion","x":..,"y":..,"r":..,"at":s}
 C = white|yellow|orange|red|blue|green|brown|gray|black|sand|cyan|purple|pink
 Also give each scene a fallback "scene": planets|sizes|zoom|rocket (repeats allowed).
-
+EDITING RULES: never leave a scene static more than 3 seconds. Every scene needs at least 2 visual beats:
+motion from t=0 (orbit, shake, grow_to or move_to), then a NEW element or change at "at": 3 (an explosion,
+a new disc appearing, a move_to). Scene 1 must move immediately. Use "label" for the key number (max 3 words).
 OUTPUT: JSON only, in this order:
 {"hook_candidates": [5 different hooks, max 9 words each],
  "topic": "...",
