@@ -12,6 +12,10 @@ plan, tags, used_ai = script_gen.generate(hist)
 OUT.parent.mkdir(exist_ok=True)
 render.render(str(OUT), plan)
 
+# record history immediately so the next run never repeats this story
+hist += [s["caption"] for s in plan]
+HIST.write_text(json.dumps(hist[-60:], indent=2))
+
 if not (used_ai and os.getenv("BUFFER_KEY") and os.getenv("CHANNEL_ID")):
     print("Render only (missing GROQ/BUFFER secrets). Nothing posted.")
     sys.exit(0)
@@ -49,9 +53,6 @@ post = (res.get("data") or {}).get("createPost", {})
 if res.get("errors") or not post.get("post"):
     raise SystemExit("Buffer failed: " + str(res.get("errors") or post.get("message")))
 print("Posted. id:", post["post"]["id"])
-
-hist += [s["caption"] for s in plan]
-HIST.write_text(json.dumps(hist[-60:], indent=2))
 
 try:  # delete old Cloudinary videos, never fail the run
     cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
